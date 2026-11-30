@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /documents/{documentId} {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly([
+          'id', 'section', 'name', 'size', 'type', 'added', 'uploader',
+          'hash', 'stored', 'origSize', 'method', 'gz', 'chunkCount'
+        ])
+        && request.resource.data.id == documentId
+        && request.resource.data.section in [
+          'main', 'mini', 'mins', 'spon', 'ppt', 'idea', 'sched', 'park'
+        ]
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 255
+        && request.resource.data.size is int
+        && request.resource.data.size >= 0
+        && request.resource.data.size <= 104857600
+        && request.resource.data.added is int
+        && request.resource.data.type is string
+        && request.resource.data.type.size() <= 128
+        && request.resource.data.stored is int
+        && request.resource.data.stored >= 0
+        && request.resource.data.origSize is int
+        && request.resource.data.origSize >= 0
+        && request.resource.data.origSize <= 104857600
+        && request.resource.data.method is string
+        && request.resource.data.gz is bool
+        && request.resource.data.uploader is map
+        && request.resource.data.uploader.keys().hasOnly(['name', 'role'])
+        && request.resource.data.uploader.name is string
+        && request.resource.data.uploader.name.size() >= 2
+        && request.resource.data.uploader.name.size() <= 60
+        && request.resource.data.hash is string
+        && request.resource.data.hash.size() <= 128
+        && request.resource.data.chunkCount is int
+        && request.resource.data.chunkCount >= 0
+        && request.resource.data.chunkCount <= 200;
+      allow delete: if true;
+
+      match /chunks/{chunkId} {
+        allow read: if true;
+        allow create, update: if request.resource.data.keys().hasOnly(['index', 'bytes'])
+          && request.resource.data.index is string
+          && request.resource.data.index.matches('^(0|[1-9]|[1-9][0-9]|1[0-9]{2})$')
+          && chunkId == request.resource.data.index
+          && request.resource.data.bytes is bytes
+          && request.resource.data.bytes.size() <= 524288;
+        allow delete: if true;
+      }
+    }
+  }
+}

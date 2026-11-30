@@ -1,0 +1,1186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Linking Park Management System</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<style>
+/* Layout: an archive desk. Eight 3D folders in a grid; each opens into a side drawer with upload + file list. */
+:root{
+  --paper:#eceef1; --desk:#e2e5ea; --card:#ffffff;
+  --hero-a:#0e1626; --hero-ink:#eef2f9; --hero-line:rgba(255,255,255,.08); --hero-sun:#ffc861; --ok:#2f9e64; --ink:#141b26; --muted:#5a6475;
+  --line:#cfd5de; --accent:#2747c9; --accent-ink:#ffffff; --danger:#b4232f;
+  --sheet:#fbfbf8; --sheet-line:#dfe3ea;
+  --doc-bg:#ffffff; --doc-ink:#1b2230; --doc-line:#dde2ea; --doc-head:#f1f4f8; --doc-muted:#6b7485;
+  --f-light:0.80; --f-dark:0.68; --f-chroma:0.10; --f-ink:#141b26;
+  --shadow:0 1px 0 rgba(20,27,38,.06), 0 18px 40px -18px rgba(20,27,38,.35);
+  --font-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body:"Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#11151c; --desk:#171c25; --card:#1c222d; --ink:#e8ecf2; --muted:#98a2b3;
+  --line:#2a3240; --accent:#7f98ff; --accent-ink:#0d1220; --danger:#ff7a83;
+  --sheet:#e9eaea; --sheet-line:#c9ced6;
+  --f-light:0.56; --f-dark:0.44; --f-chroma:0.09; --f-ink:#f3f5f8;
+  --shadow:0 1px 0 rgba(0,0,0,.4), 0 22px 44px -18px rgba(0,0,0,.7);
+  color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --paper:#11151c; --desk:#171c25; --card:#1c222d; --ink:#e8ecf2; --muted:#98a2b3;
+  --line:#2a3240; --accent:#7f98ff; --accent-ink:#0d1220; --danger:#ff7a83;
+  --sheet:#e9eaea; --sheet-line:#c9ced6;
+  --f-light:0.56; --f-dark:0.44; --f-chroma:0.09; --f-ink:#f3f5f8;
+  --shadow:0 1px 0 rgba(0,0,0,.4), 0 22px 44px -18px rgba(0,0,0,.7);
+  color-scheme:dark;}
+
+html,body{margin:0}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--paper);color:var(--ink);font-family:var(--font-body);font-size:14px;line-height:1.5;padding-block:0 56px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:31;background:var(--hero-a)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2.5px solid var(--accent);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1288px;margin:0 auto;padding-left:max(24px, env(safe-area-inset-left, 0px));padding-right:max(24px, env(safe-area-inset-right, 0px))}
+@media (max-width:560px){.wrap{padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}}
+
+/* Header */
+.appbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:var(--hero-a);color:var(--hero-ink);border-bottom:1px solid var(--hero-line)}
+.bar-in{display:grid;grid-template-columns:minmax(180px,1fr) auto minmax(180px,1fr);align-items:center;gap:12px 20px;padding-block:11px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;justify-self:center;grid-column:2}
+.mark{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:none;
+  font-family:var(--font-display);font-weight:800;font-size:14px;letter-spacing:-.02em}
+.brand h1{font-family:var(--font-display);font-weight:700;font-size:15px;letter-spacing:-.015em;margin:0;line-height:1.15}
+.brand p{margin:1px 0 0;font-size:11.5px}
+.brand > div{min-width:0}
+.marq{width:auto;max-width:280px;overflow:hidden;white-space:nowrap;padding-block:3px}
+.marq-track{display:inline-flex;animation:none}
+.marq-track > span{display:inline-flex;padding-right:0}
+.marq-track i{font-style:normal;display:inline}
+.marq:hover .marq-track{animation-play-state:paused}
+@keyframes marq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes wobble{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-1.5px) rotate(-3deg)}50%{transform:translateY(.5px) rotate(1.5deg)}75%{transform:translateY(-.5px) rotate(-1deg)}}
+@keyframes jolt{0%,86%,100%{transform:none}88%{transform:translateX(-2px) rotate(-1.2deg)}90%{transform:translateX(2px) rotate(1.2deg)}92%{transform:translateX(-2px) rotate(-.8deg)}94%{transform:translateX(1.5px) rotate(.6deg)}96%{transform:translateX(-1px)}}
+@media (prefers-reduced-motion:reduce){.marq{width:auto;-webkit-mask-image:none;mask-image:none}.marq-track > span + span{display:none}.marq-track > span{padding-right:0}}
+.hero-h{display:flex;align-items:center;justify-content:center;gap:9px}
+.hero-h svg{width:20px;height:20px;color:var(--hero-sun);flex:none}
+.zip{color:var(--ok)}
+.search{grid-column:1;grid-row:1;justify-self:start;width:min(240px,100%);max-width:240px;position:relative}
+.search input{width:100%;padding:8px 12px 8px 38px;border-radius:10px;font-size:13.5px;border:1px solid var(--line);background:var(--card);outline:none;transition:border-color .2s, box-shadow .2s}
+.search input:focus{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in oklab, var(--accent) 18%, transparent)}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px}
+.kbd{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-family:var(--font-mono);font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+
+/* Stats strip */
+.appbar .brand p{color:rgba(238,242,249,.58)}
+.appbar .mark{background:var(--hero-ink);color:var(--hero-a)}
+.appbar .search input{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.1);color:var(--hero-ink);color-scheme:dark}
+.appbar .search input::placeholder{color:rgba(238,242,249,.48)}
+.appbar .search input:focus{background:rgba(255,255,255,.1);border-color:rgba(130,160,255,.7);box-shadow:0 0 0 4px rgba(110,140,255,.2)}
+.appbar .search svg,.appbar .kbd{color:rgba(238,242,249,.5)}
+.appbar .kbd{border-color:rgba(255,255,255,.16)}
+.appbar .me{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12);color:var(--hero-ink)}
+.appbar .me:hover{border-color:rgba(255,255,255,.4)}
+.appbar .me-t em{color:rgba(238,242,249,.58)}
+.me{grid-column:3;grid-row:1;justify-self:end}
+.me-t b{font-size:12.5px}
+.me-t em{font-size:9.5px}
+@media (max-width:560px){
+  .bar-in{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .brand{grid-column:1/-1;grid-row:1;justify-self:center}
+  .search{grid-column:1;grid-row:2;width:100%;max-width:none}
+  .me{grid-column:2;grid-row:2}
+  .appbar .me-t{display:none}
+  .appbar .me{padding:3px}
+  .brand p{display:none}
+}
+.hero{background:transparent;color:var(--ink);padding-block:20px 52px;text-align:center}
+.hero-h{font-family:var(--font-display);font-weight:700;font-size:21px;letter-spacing:-.02em;margin:0;line-height:1.2}
+.hero-p{margin:3px 0 0;font-size:12.5px;color:var(--muted)}
+.stats{position:relative;z-index:2;margin-top:-44px;margin-bottom:40px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media (max-width:960px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:440px){.stats{grid-template-columns:minmax(0,1fr)}}
+.stat-card{background:var(--card);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;row-gap:1px;border:1px solid var(--line);
+  box-shadow:0 14px 30px -20px rgba(14,22,38,.5);transition:transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s;animation:rise .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 80ms)}
+.stat-card:hover{transform:translateY(-4px)}
+.stat-card > *{min-width:0}
+.sc-ic{grid-row:1 / span 3;align-self:start;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:oklch(var(--f-light) .1 var(--h));color:var(--f-ink)}
+.sc-ic svg{width:18px;height:18px}
+.sc-l{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:600}
+.stat-card b{font-family:var(--font-display);font-size:22px;font-weight:700;letter-spacing:-.025em;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-s{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+
+h2.sec{font-family:var(--font-display);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:0 0 18px;display:flex;align-items:center;gap:12px}
+h2.sec::after{content:"";flex:1;height:1px;background:var(--line)}
+
+/* Folder grid */
+.grid{display:grid;grid-template-columns:repeat(4, minmax(0,1fr));gap:46px 26px;padding-top:16px}
+@media (max-width:1060px){.grid{grid-template-columns:repeat(2, minmax(0,1fr))}}
+@media (max-width:560px){.grid{grid-template-columns:minmax(0,1fr);gap:44px}}
+
+.folder{--h:260;perspective:1100px;cursor:pointer;border:0;background:none;padding:0;text-align:left;display:block;width:100%;
+  animation:rise .8s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 70ms)}
+@keyframes rise{from{transform:translateY(26px) rotateX(14deg)}to{transform:none}}
+.f3d{position:relative;aspect-ratio:5/4;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.8,.2,1);
+  transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+.f-back{position:absolute;inset:0;border-radius:6px 16px 16px 16px;background:oklch(var(--f-dark) var(--f-chroma) var(--h));
+  box-shadow:var(--shadow);transform:translateZ(-2px)}
+.f-tab{position:absolute;top:-17px;left:0;height:22px;padding:0 14px 0 12px;border-radius:9px 12px 0 0;background:oklch(var(--f-dark) var(--f-chroma) var(--h));
+  font-family:var(--font-mono);font-size:10.5px;letter-spacing:.06em;color:var(--f-ink);display:flex;align-items:center;gap:6px;font-weight:500}
+.f-tab::after{content:"";position:absolute;right:-14px;bottom:0;width:16px;height:16px;background:oklch(var(--f-dark) var(--f-chroma) var(--h));clip-path:polygon(0 0,0 100%,100% 100%)}
+.sheet{position:absolute;left:7%;right:7%;top:7%;height:60%;background:var(--sheet);border-radius:4px;
+  background-image:repeating-linear-gradient(to bottom, transparent 0 13px, var(--sheet-line) 13px 14px);background-position:0 26px;
+  box-shadow:0 1px 3px rgba(0,0,0,.15);transition:transform .55s cubic-bezier(.2,.8,.2,1);transform-origin:bottom center}
+.sheet.s1{transform:translateZ(2px) rotate(-2.2deg)}
+.sheet.s2{transform:translateZ(4px) rotate(1.6deg) translateX(6px)}
+.sheet.s3{transform:translateZ(6px) translateY(4px);padding:9px 12px;font-family:var(--font-mono);font-size:10px;color:#3b4454;overflow:hidden}
+.sheet.s3 .fn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;background:var(--sheet);padding-right:4px;font-weight:500;color:#1c2330}
+.f-front{position:absolute;left:0;right:0;bottom:0;height:72%;border-radius:12px 12px 16px 16px;
+  background:linear-gradient(170deg, oklch(calc(var(--f-light) + .03) var(--f-chroma) var(--h)), oklch(var(--f-light) var(--f-chroma) var(--h)));
+  transform-origin:bottom center;transform:translateZ(10px);transition:transform .55s cubic-bezier(.2,.8,.2,1);
+  padding:16px 18px 14px;display:flex;flex-direction:column;color:var(--f-ink);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 -6px 14px -8px rgba(0,0,0,.25)}
+.f-front::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(120% 80% at var(--gx,30%) var(--gy,0%), rgba(255,255,255,.28), transparent 55%);opacity:.0;transition:opacity .4s}
+.f-front h3{font-family:var(--font-display);font-weight:700;font-size:clamp(15px,1.4vw,16.5px);line-height:1.15;letter-spacing:-.015em;margin:0;text-wrap:balance}
+.f-front p{margin:5px 0 0;font-size:12px;line-height:1.4;opacity:.78}
+.f-meta{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}
+.count{font-family:var(--font-mono);font-size:11px;padding:3px 8px;border-radius:999px;background:color-mix(in oklab, var(--f-ink) 12%, transparent);font-variant-numeric:tabular-nums}
+.f-open{display:inline-flex;align-items:center;gap:6px;font-weight:600;opacity:.85}
+.f-open svg{width:14px;height:14px;transition:transform .3s}
+
+@media (hover:hover){
+  .folder:hover .f-front, .folder:focus-visible .f-front{transform:translateZ(10px) rotateX(-22deg)}
+  .folder:hover .f-front::before{opacity:1}
+  .folder:hover .sheet.s3, .folder:focus-visible .sheet.s3{transform:translateZ(6px) translateY(-16%)}
+  .folder:hover .sheet.s2{transform:translateZ(4px) rotate(3deg) translate(10px,-8%)}
+  .folder:hover .sheet.s1{transform:translateZ(2px) rotate(-4deg) translate(-6px,-4%)}
+  .folder:hover .f-open svg{transform:translateX(3px)}
+}
+.folder.dim{opacity:.32;filter:saturate(.4);transition:opacity .3s, filter .3s}
+.folder.hit .f-back{box-shadow:var(--shadow), 0 0 0 3px var(--accent)}
+
+/* Recent table */
+.recent{margin-top:48px}
+.table{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow-x:auto}
+.row{display:grid;grid-template-columns:44px minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.15fr) 76px 116px;gap:14px;align-items:center;padding:11px 16px;border-top:1px solid var(--line);font-size:13.5px}
+.nmc{min-width:0;display:flex;flex-direction:column}
+.row .sub{display:none;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who{display:flex;align-items:center;gap:9px;min-width:0}
+.who > span:last-child{min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.who b{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.role{font-style:normal;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.when{display:flex;flex-direction:column;line-height:1.25;font-variant-numeric:tabular-nums}
+.when b{font-weight:500;font-size:13px}
+.when span{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
+.av{--h:250;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:700;letter-spacing:.02em;
+  background:oklch(var(--f-light) .09 var(--h));color:var(--f-ink);flex:none;font-family:var(--font-body)}
+.av.unk{background:var(--desk);color:var(--muted)}
+.av.sm{width:18px;height:18px;font-size:8px}
+.me{display:flex;align-items:center;gap:10px;padding:5px 14px 5px 5px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;max-width:250px;transition:border-color .2s}
+.me:hover{border-color:var(--accent)}
+.me .av{width:30px;height:30px;font-size:11px}
+.me-t{display:flex;flex-direction:column;min-width:0;text-align:left;line-height:1.2}
+.me-t b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me-t em{font-style:normal;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.as{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:-8px}
+.as b{color:var(--ink);font-weight:600}
+.day{display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:10px 2px 0}
+.day::after{content:"";flex:1;height:1px;background:var(--line)}
+.day:first-child{padding-top:0}
+.by{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:4px;min-width:0}
+.by .byn{color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.by .role{font-size:10px}
+.pm-scrim{position:fixed;inset:0;z-index:65;display:grid;place-items:center;padding:20px;background:color-mix(in oklab, #05070b 50%, transparent);backdrop-filter:blur(4px)}
+.pm{background:var(--card);border-radius:18px;padding:26px;width:min(430px,100%);display:flex;flex-direction:column;gap:6px;box-shadow:var(--shadow);animation:pop .3s cubic-bezier(.2,.8,.2,1)}
+.pm h3{font-family:var(--font-display);font-size:23px;font-weight:800;letter-spacing:-.02em;margin:0}
+.pm > p{margin:0 0 8px;color:var(--muted);font-size:13.5px}
+.pm label{font-size:12px;font-weight:600;letter-spacing:.03em;margin-top:8px}
+.pm input,.pm select{padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);outline:none;width:100%}
+.pm input:focus,.pm select:focus{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in oklab, var(--accent) 16%, transparent)}
+.pm-err{color:var(--danger);font-size:13px;margin:4px 0 0}
+.pm label .opt{font-weight:500;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-left:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips button{border:1px solid var(--line);background:var(--paper);color:var(--muted);padding:5px 11px;border-radius:999px;font-size:12px;cursor:pointer;transition:all .15s}
+.chips button:hover{color:var(--ink);border-color:var(--ink)}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.pm-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.ghost{background:none;border:1px solid var(--line);padding:9px 16px;border-radius:10px;cursor:pointer;font-weight:600;font-size:13.5px}
+.ghost:hover{background:var(--desk)}
+.row:first-child{border-top:0}
+.row.head{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);padding-block:10px}
+.row .nm{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.row .num{font-family:var(--font-mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.chip{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip i{width:9px;height:9px;border-radius:3px;flex:none;background:oklch(var(--f-dark) var(--f-chroma) var(--h))}
+@media (max-width:1000px){.row{grid-template-columns:44px minmax(0,1.4fr) minmax(0,1.15fr) 76px 116px}.row .c-sec{display:none}}
+@media (max-width:720px){.row{grid-template-columns:40px minmax(0,1fr)}.row .c-who,.row .c-size,.row .c-date{display:none}.row .sub{display:block}}
+.empty{padding:28px 18px;color:var(--muted);font-size:14px;text-align:center}
+
+.ext{width:38px;height:44px;border-radius:4px 10px 4px 4px;display:grid;place-items:end center;padding-bottom:6px;
+  font-family:var(--font-mono);font-size:9px;font-weight:500;letter-spacing:.04em;color:#fff;position:relative;background:var(--ec,#64748b);flex:none}
+.ext::before{content:"";position:absolute;top:0;right:0;width:10px;height:10px;background:color-mix(in oklab, #fff 40%, var(--ec,#64748b));border-radius:0 10px 0 4px}
+.ex-tag{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--muted);margin-left:8px;vertical-align:2px}
+
+/* Drawer */
+.scrim{position:fixed;inset:0;background:color-mix(in oklab, #05070b 45%, transparent);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .35s;z-index:40}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--paper);z-index:50;
+  transform:translateX(104%);transition:transform .5s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;
+  box-shadow:-30px 0 60px -30px rgba(0,0,0,.5);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-right:env(safe-area-inset-right,0px)}
+.drawer.on{transform:none}
+.d-head{padding:26px 26px 20px;background:oklch(var(--f-light) var(--f-chroma) var(--h));color:var(--f-ink);position:relative}
+.d-head .code{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;opacity:.8}
+.d-head h2{font-family:var(--font-display);font-size:clamp(20px,3vw,24px);font-weight:800;letter-spacing:-.025em;margin:6px 0 4px;line-height:1.05;text-wrap:balance;padding-right:44px}
+.d-head p{margin:0;font-size:13.5px;opacity:.8;max-width:44ch}
+.x{position:absolute;top:20px;right:20px;width:38px;height:38px;border-radius:10px;border:0;background:color-mix(in oklab, var(--f-ink) 12%, transparent);color:var(--f-ink);cursor:pointer;display:grid;place-items:center}
+.x:hover{background:color-mix(in oklab, var(--f-ink) 20%, transparent)}
+.d-body{flex:1;overflow-y:auto;padding:22px 26px 30px;display:flex;flex-direction:column;gap:20px}
+.drop{border:2px dashed color-mix(in oklab, var(--ink) 25%, transparent);border-radius:16px;padding:26px 20px;text-align:center;cursor:pointer;
+  background:var(--card);transition:border-color .2s, background .2s, transform .2s;display:flex;flex-direction:column;align-items:center;gap:8px}
+.drop:hover,.drop.over{border-color:oklch(var(--f-dark) .14 var(--h));background:color-mix(in oklab, oklch(var(--f-light) var(--f-chroma) var(--h)) 18%, var(--card))}
+.drop.over{transform:scale(1.015)}
+.drop .ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:oklch(var(--f-light) var(--f-chroma) var(--h));color:var(--f-ink)}
+.drop strong{font-family:var(--font-display);font-size:17px;font-weight:700}
+.drop small{color:var(--muted);font-size:12.5px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:10px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:600;cursor:pointer;font-size:13.5px}
+.d-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.d-tools h4{margin:0;font-family:var(--font-display);font-size:16px;font-weight:700}
+.sort{display:flex;gap:4px;background:var(--desk);padding:3px;border-radius:10px}
+.sort button{border:0;background:none;padding:5px 11px;border-radius:7px;font-size:12.5px;cursor:pointer;color:var(--muted)}
+.sort button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.files{display:flex;flex-direction:column;gap:8px}
+.file{display:flex;align-items:center;gap:14px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;animation:pop .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes pop{from{transform:translateY(8px) scale(.98)}to{transform:none}}
+.file .info{flex:1;min-width:0}
+.file .info b{display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file .info .meta{display:block;font-family:var(--font-mono);font-size:11px;color:var(--muted)}
+.acts{display:flex;gap:4px;flex:none}
+.ib{height:32px;min-width:32px;padding:0 8px;border-radius:8px;border:1px solid transparent;background:none;cursor:pointer;color:var(--muted);display:inline-grid;place-items:center;font-size:12px;font-weight:600}
+.ib:hover{background:var(--desk);color:var(--ink)}
+.ib.confirm{background:var(--danger);color:#fff}
+.ib svg{width:16px;height:16px}
+.progress{height:3px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:6px}
+.progress i{display:block;height:100%;width:0;background:oklch(var(--f-dark) .14 var(--h));transition:width .5s}
+
+/* Document viewer */
+.row.link{cursor:pointer;transition:background .15s}
+.row.link:hover{background:var(--desk)}
+.file .info b.open{cursor:pointer}
+.file .info b.open:hover{color:var(--accent)}
+.viewer{position:fixed;inset:0;z-index:60;background:var(--desk);display:flex;flex-direction:column;animation:vin .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes vin{from{transform:scale(.985)}to{transform:none}}
+.v-bar{display:flex;align-items:center;gap:12px;background:var(--card);border-bottom:1px solid var(--line);
+  padding:calc(12px + env(safe-area-inset-top,0px)) max(16px, env(safe-area-inset-right,0px)) 12px max(16px, env(safe-area-inset-left,0px))}
+.v-title{flex:1;min-width:0}
+.v-title b{display:block;font-family:var(--font-display);font-size:17px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-title span{font-family:var(--font-mono);font-size:11px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-acts{display:flex;align-items:center;gap:6px;flex:none}
+.v-acts .ib{border:1px solid var(--line);height:36px;min-width:36px}
+.v-acts .ib:disabled{opacity:.35;cursor:default}
+.v-acts .btn span{display:inline}
+@media (max-width:560px){.v-acts .btn span{display:none}.v-acts .btn{padding:9px 11px}}
+.v-body{flex:1;overflow:auto;padding:28px max(16px, env(safe-area-inset-right,0px)) calc(48px + env(safe-area-inset-bottom,0px)) max(16px, env(safe-area-inset-left,0px))}
+.v-stage{max-width:900px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:14px}
+.v-pages{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%}
+.v-page{background:var(--doc-bg);color:var(--doc-ink);border-radius:4px;width:100%;box-shadow:0 1px 2px rgba(0,0,0,.12), 0 14px 34px -16px rgba(0,0,0,.35)}
+.v-page canvas{display:block;width:100%;height:auto;border-radius:4px}
+.v-pno{font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-bottom:12px}
+.v-doc{padding:clamp(24px,7vw,76px);font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+.v-doc h1,.v-doc h2,.v-doc h3{font-family:var(--font-display);line-height:1.2;letter-spacing:-.01em;text-wrap:balance}
+.v-doc img{max-width:100%;height:auto}
+.v-doc table{border-collapse:collapse;margin:12px 0;display:block;overflow-x:auto}
+.v-doc td,.v-doc th{border:1px solid var(--doc-line);padding:6px 10px;vertical-align:top}
+.v-doc a{color:#2747c9}
+.v-tabs{display:flex;gap:4px;flex-wrap:wrap;align-self:flex-start}
+.v-tabs button{border:1px solid var(--line);background:var(--card);padding:6px 12px;border-radius:8px;font-size:12.5px;cursor:pointer;color:var(--muted)}
+.v-tabs button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.v-table{overflow:auto;max-height:72vh;width:100%}
+.v-table table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.v-table td,.v-table th{border:1px solid var(--doc-line);padding:5px 10px;white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis}
+.v-table tr:first-child td{background:var(--doc-head);font-weight:600;position:sticky;top:0}
+.v-slide{aspect-ratio:16/9;padding:4.5% 6%;display:flex;flex-direction:column;gap:10px;position:relative}
+.v-slide .sn{position:absolute;right:16px;bottom:12px;font-family:var(--font-mono);font-size:11px;color:var(--doc-muted)}
+.v-slide h4{font-family:var(--font-display);font-size:clamp(18px,3vw,30px);margin:0;letter-spacing:-.02em;line-height:1.15;text-wrap:balance}
+.v-slide ul{margin:0;padding-left:1.2em;font-size:clamp(13px,1.7vw,16px);display:flex;flex-direction:column;gap:4px}
+.v-slide .imgs{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}
+.v-slide .imgs img{max-height:180px;max-width:100%;border-radius:4px;object-fit:contain}
+.v-note{font-size:12.5px;color:var(--muted);align-self:flex-start}
+.v-text{padding:28px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--font-mono);font-size:12.5px;line-height:1.6}
+.v-media{max-width:100%;max-height:78vh;border-radius:8px;box-shadow:var(--shadow);background:#000}
+.v-img{max-width:100%;max-height:80vh;border-radius:6px;box-shadow:var(--shadow);background:repeating-conic-gradient(var(--doc-line) 0 25%, var(--doc-bg) 0 50%) 0 0/18px 18px}
+.v-zip{padding:8px 0}
+.v-zip div{display:flex;justify-content:space-between;gap:16px;padding:8px 22px;border-top:1px solid var(--doc-line);font-size:13px}
+.v-zip div:first-child{border-top:0}
+.v-zip span:first-child{min-width:0;overflow-wrap:anywhere}
+.v-zip span:last-child{font-family:var(--font-mono);font-size:11.5px;color:var(--doc-muted);flex:none}
+.v-msg{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:64px 20px;max-width:48ch}
+.v-msg .ext{transform:scale(1.5);margin-bottom:14px}
+.v-msg h3{font-family:var(--font-display);font-size:20px;margin:0}
+.v-msg p{margin:0 0 8px;color:var(--muted)}
+.v-load{display:flex;align-items:center;gap:12px;padding:80px 0;color:var(--muted);font-size:14px}
+.v-load i{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,140%);background:var(--ink);color:var(--paper);
+  padding:11px 18px;border-radius:12px;font-size:13.5px;font-weight:500;z-index:70;transition:transform .4s cubic-bezier(.2,.8,.2,1);max-width:calc(100% - 32px)}
+.toast.on{transform:translate(-50%,0)}
+footer{margin-top:56px;color:var(--muted);font-size:12.5px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+footer code{font-family:var(--font-mono);font-size:11.5px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="appbar"><div class="wrap bar-in">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">LP</div>
+      <div>
+        <h1 class="marq" aria-label="Linking Park Management System"><span class="marq-track" id="marq" aria-hidden="true"></span></h1>
+        <p>Document drive</p>
+      </div>
+    </div>
+    <label class="search" for="q">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search files" autocomplete="off" aria-label="Search files">
+      <span class="kbd" aria-hidden="true">/</span>
+    </label>
+    <button class="me" id="meBtn" type="button" aria-label="Change your name or role"></button>
+</div></header>
+<section class="hero"><div class="wrap">
+
+  <h2 class="hero-h" id="hello">Welcome</h2>
+  <p class="hero-p">Upload, review or download files</p>
+</div></section>
+
+<div class="wrap">
+  <div class="stats" aria-live="polite">
+    <div class="stat-card" style="--h:262;--i:0"><span class="sc-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span><span class="sc-l">Documents</span><b id="sTotal">0</b><span class="sc-s" id="sTotalSub">8 sections ready</span></div>
+    <div class="stat-card" style="--h:192;--i:1"><span class="sc-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span><span class="sc-l">Storage used</span><b id="sSize">0 B</b><span class="sc-s" id="sSizeSub">Stored in Firestore</span></div>
+    <div class="stat-card" style="--h:45;--i:2"><span class="sc-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.2 2.6 3.5 5.2"/></svg></span><span class="sc-l">Contributors</span><b id="sPeople">0</b><span class="sc-s" id="sPeopleSub">people have uploaded</span></div>
+    <div class="stat-card" style="--h:150;--i:3"><span class="sc-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="sc-l">Last upload</span><b id="sLast">—</b><span class="sc-s" id="sLastSub">Nothing uploaded yet</span></div>
+  </div>
+
+  <h2 class="sec">Sections</h2>
+  <div class="grid" id="grid"></div>
+
+  <section class="recent" id="results" hidden>
+    <h2 class="sec" id="recentTitle">Search results</h2>
+    <div class="table" id="recent"></div>
+  </section>
+
+  <footer>
+    <span>Files sync live through Firestore · max 100 MB per file. Free-plan quotas apply.</span>
+    <span>Cloud store: <code>Firestore</code></span>
+  </footer>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true" aria-labelledby="dTitle" role="dialog">
+  <div class="d-head" id="dHead">
+    <div class="code" id="dCode"></div>
+    <h2 id="dTitle"></h2>
+    <p id="dDesc"></p>
+    <button class="x" id="dClose" aria-label="Close section"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="d-body">
+    <label class="drop" id="drop" for="fileIn">
+      <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
+      <strong>Drop files here</strong>
+      <small>PDF, Word, PowerPoint, Excel or images · or click to browse</small>
+      <input type="file" id="fileIn" multiple hidden>
+    </label>
+    <div class="as" id="asLine"></div>
+    <div class="d-tools">
+      <h4 id="dCount">Files</h4>
+      <div class="sort" role="group" aria-label="Sort files">
+        <button data-sort="date" aria-pressed="true">Newest</button>
+        <button data-sort="name" aria-pressed="false">A–Z</button>
+        <button data-sort="size" aria-pressed="false">Size</button>
+      </div>
+    </div>
+    <div class="files" id="files"></div>
+  </div>
+</aside>
+
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="vName" hidden>
+  <div class="v-bar">
+    <span id="vExt"></span>
+    <div class="v-title"><b id="vName"></b><span id="vMeta"></span></div>
+    <div class="v-acts">
+      <button class="ib" id="vPrev" aria-label="Previous file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button class="ib" id="vNext" aria-label="Next file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="btn" id="vDl"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg><span>Download</span></button>
+      <button class="ib" id="vClose" aria-label="Close viewer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+  </div>
+  <div class="v-body" id="vBody"><div class="v-stage" id="vStage"></div></div>
+</div>
+<div class="pm-scrim" id="pm" hidden>
+  <form class="pm" id="pmForm" novalidate role="dialog" aria-modal="true" aria-labelledby="pmTitle">
+    <h3 id="pmTitle">Who's uploading?</h3>
+    <p id="pmText">Your name is saved with every file you upload, so everyone can see who added what and when. Adding your role is optional.</p>
+    <label for="pmName">Full name</label>
+    <input id="pmName" maxlength="60" autocomplete="name" placeholder="e.g. Amara Okafor">
+    <label for="pmRole">Role <span class="opt">Optional</span></label>
+    <input id="pmRole" list="roleList" maxlength="40" placeholder="Type your role, or pick one below" autocomplete="organization-title">
+    <datalist id="roleList"></datalist>
+    <div class="chips" id="roleChips" role="group" aria-label="Suggested roles"></div>
+    <p class="pm-err" id="pmErr" hidden></p>
+    <div class="pm-acts"><button type="button" class="ghost" id="pmCancel">Cancel</button><button class="btn" type="submit" id="pmSave">Save</button></div>
+  </form>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ---------- Sections ---------- */
+const SECTIONS = [
+  {id:"main",  code:"MPP", hue:262, title:"Main Project Proposals", desc:"Full proposals for flagship projects, budgets and objectives."},
+  {id:"mini",  code:"MNP", hue:192, title:"Mini Project Proposals", desc:"Short-form pitches for smaller initiatives and pilots."},
+  {id:"mins",  code:"MOM", hue:78,  title:"Meeting Minutes", desc:"Agendas, decisions and action items from every meeting."},
+  {id:"spon",  code:"SIL", hue:12,  title:"Sponsorship & Invitation Letters", desc:"Outgoing sponsor requests and guest invitations."},
+  {id:"ppt",   code:"PPT", hue:45,  title:"PowerPoint Slides", desc:"Decks for pitches, briefings and program launches."},
+  {id:"idea",  code:"FPI", hue:100, title:"First Program Ideas", desc:"Early concepts, brainstorm notes and sketches."},
+  {id:"sched", code:"PSC", hue:150, title:"Program Schedules", desc:"Timelines, run-of-show sheets and calendars."},
+  {id:"park",  code:"LPD", hue:300, title:"Linking Park Documents", desc:"Everything for the Linking Park partnership."}
+];
+
+/* ---------- Firebase cloud store ----------
+   Metadata and 512 KiB file chunks live in Firestore, so this also works on
+   Firebase's free plan without requiring a Cloud Storage bucket. */
+const DocStore = (() => {
+  const firebaseConfig = {
+    apiKey: "AIzaSyA-WyBkISs7W8SMaU48wHrFr13HIwQCILw",
+    authDomain: "linking-park-event-system.firebaseapp.com",
+    projectId: "linking-park-event-system",
+    messagingSenderId: "929048675020",
+    appId: "1:929048675020:web:fa036dded8abbc4d29f869",
+    measurementId: "G-SCT6DTFKSK"
+  };
+  const CHUNK_SIZE = 512 * 1024;
+  let db, unsubscribe, listP;
+  const inflight = new Map();
+  const collection = () => db.collection("documents");
+  const chunkCollection = id => collection().doc(id).collection("chunks");
+  const store = {
+    async init(){
+      if(!window.firebase) throw new Error("Firebase SDK could not be loaded.");
+      if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+      db = firebase.firestore();
+      try { await db.enablePersistence({synchronizeTabs:true}); } catch(e){}
+    },
+    async list(){
+      if(listP) return listP;
+      listP = collection().get().then(snap => snap.docs.map(d => Object.assign({id:d.id}, d.data())));
+      listP.finally(() => { listP = null; }).catch(() => {});
+      return listP;
+    },
+    subscribe(onChange){
+      if(unsubscribe) unsubscribe();
+      unsubscribe = collection().onSnapshot(snap => {
+        onChange(snap.docs.map(d => Object.assign({id:d.id}, d.data())));
+      }, err => toast("Cloud connection lost. Check your internet connection."));
+    },
+    async upload(rec){
+      const key = rec.section + ":" + rec.hash;
+      if(inflight.has(key)) return inflight.get(key);
+      const p = (async () => {
+        const docRef = collection().doc(rec.id);
+        const existing = await docRef.get();
+        if(existing.exists) return Object.assign({id:existing.id}, existing.data(), {duplicate:true});
+        const chunkCount = Math.ceil(rec.blob.size / CHUNK_SIZE);
+        let attempted = 0;
+        try{
+          for(let first = 0; first < chunkCount; first += 8){
+            const last = Math.min(first + 8, chunkCount);
+            attempted = last;
+            const failures = await Promise.all(Array.from({length:last-first}, async (_, offset) => {
+              const index = first + offset;
+              try{
+                const bytes = new Uint8Array(await rec.blob.slice(index * CHUNK_SIZE, Math.min((index + 1) * CHUNK_SIZE, rec.blob.size)).arrayBuffer());
+                await chunkCollection(rec.id).doc(String(index)).set({
+                  index:String(index),
+                  bytes:firebase.firestore.Blob.fromUint8Array(bytes)
+                });
+                return null;
+              }catch(err){ return {err}; }
+            }));
+            const failed = failures.find(result => result);
+            if(failed) throw failed.err;
+          }
+          const cloudRec = {
+            id:rec.id, section:rec.section, name:rec.name, size:rec.size,
+            type:rec.type, added:rec.added, uploader:rec.uploader, hash:rec.hash,
+            stored:rec.stored, origSize:rec.origSize, method:rec.method, gz:rec.gz,
+            chunkCount
+          };
+          await docRef.set(cloudRec);
+          return cloudRec;
+        }catch(err){
+          if(attempted){
+            const batch = db.batch();
+            for(let i = 0; i < attempted; i++) batch.delete(chunkCollection(rec.id).doc(String(i)));
+            try { await batch.commit(); }
+            catch(cleanupErr){ console.error("Firestore upload cleanup failed", cleanupErr); }
+          }
+          throw err;
+        }
+      })();
+      inflight.set(key, p);
+      p.finally(() => inflight.delete(key)).catch(() => {});
+      return p;
+    },
+    async remove(id){
+      const docRef = collection().doc(id);
+      const snap = await docRef.get();
+      const batch = db.batch();
+      const count = snap.exists ? Math.min(snap.data().chunkCount || 0, 200) : 0;
+      for(let i = 0; i < count; i++) batch.delete(chunkCollection(id).doc(String(i)));
+      batch.delete(docRef);
+      await batch.commit();
+    },
+    async readFile(d){
+      const snap = await chunkCollection(d.id).get();
+      if(snap.size !== d.chunkCount) throw new Error("The stored file is incomplete.");
+      const chunks = snap.docs.map(doc => {
+        const item = doc.data(), index = Number(item.index);
+        if(!Number.isInteger(index) || index < 0 || index >= d.chunkCount || doc.id !== String(index) || !item.bytes || typeof item.bytes.toUint8Array !== "function"){
+          throw new Error("The stored file has an invalid chunk.");
+        }
+        return {index, bytes:item.bytes.toUint8Array()};
+      }).sort((a,b) => a.index-b.index);
+      for(let i = 0; i < chunks.length; i++) if(chunks[i].index !== i) throw new Error("The stored file is missing a chunk.");
+      const blob = new Blob(chunks.map(x => x.bytes), {type:d.gz ? "application/gzip" : d.type || ""});
+      return d.gz ? gunzipBlob(blob, d.type) : blob;
+    }
+  };
+  return store;
+})();
+
+/* ---------- Compression ----------
+   Big photos are resized (max 2560 px) and re-encoded; other large files that
+   aren't already compressed are gzipped and unpacked again when opened.        */
+const MAX_FILE = 100 * 1048576;
+const PRECOMPRESSED = new Set("docx pptx xlsx zip rar 7z gz jpg jpeg png webp gif avif heic mp4 webm mov m4v mp3 m4a aac ogg epub".split(" "));
+async function hashFile(f){
+  try { const h = await crypto.subtle.digest("SHA-256", await f.arrayBuffer()); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2,"0")).join(""); }
+  catch(e){ return `${f.name}|${f.size}|${f.lastModified}`; }
+}
+function hasAlpha(ctx, w, h){ const d = ctx.getImageData(0, 0, w, h).data; for(let i = 3; i < d.length; i += 16) if(d[i] < 250) return true; return false; }
+async function shrinkImage(f){
+  const e = extOf(f.name);
+  const bmp = await createImageBitmap(f);
+  const s = Math.min(1, 2560 / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * s), h = Math.round(bmp.height * s);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const ctx = c.getContext("2d"); ctx.drawImage(bmp, 0, 0, w, h); if(bmp.close) bmp.close();
+  const type = (e === "png" || e === "bmp") ? (hasAlpha(ctx, w, h) ? "image/webp" : "image/jpeg") : (e === "webp" ? "image/webp" : "image/jpeg");
+  const blob = await new Promise(r => c.toBlob(r, type, 0.82));
+  if(!blob || blob.type !== type || blob.size >= f.size * 0.9) return null;
+  const ext = type === "image/webp" ? "webp" : "jpg";
+  const name = (ext === "jpg" && (e === "jpg" || e === "jpeg")) || (ext === "webp" && e === "webp") ? f.name : f.name.replace(/\.[^.]+$/, "") + "." + ext;
+  return {blob, name, type};
+}
+async function gzipBlob(b){ if(!window.CompressionStream) return null; return await new Response(b.stream().pipeThrough(new CompressionStream("gzip"))).blob(); }
+async function gunzipBlob(b, type){ const out = await new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); return new Blob([out], {type: type || ""}); }
+const blobCache = new Map();
+async function getBlob(d){
+  if(!d.blob && !d.downloadURL && !Number.isInteger(d.chunkCount)) throw new Error("File content is unavailable.");
+  if(!d.blob){
+    if(!blobCache.has(d.id)){
+      const request = (async () => {
+        if(d.downloadURL){
+          const response = await fetch(d.downloadURL);
+          if(!response.ok) throw new Error("Could not download cloud file.");
+          const blob = await response.blob();
+          return d.gz ? gunzipBlob(blob, d.type) : blob;
+        }
+        if(Number.isInteger(d.chunkCount)) return DocStore.readFile(d);
+        throw new Error("This older file has no downloadable content URL.");
+      })();
+      blobCache.set(d.id, request);
+    }
+    try { return await blobCache.get(d.id); }
+    catch(err){ blobCache.delete(d.id); throw err; }
+  }
+  if(!d.gz) return d.blob;
+  if(!blobCache.has(d.id)) blobCache.set(d.id, gunzipBlob(d.blob, d.type));
+  return blobCache.get(d.id);
+}
+async function prepare(f, onStage){
+  const e = extOf(f.name);
+  let blob = f, name = f.name, type = f.type || "", method = "", gz = false;
+  if(f.size > 1048576 && ["jpg","jpeg","png","webp","bmp"].includes(e)){
+    onStage("Compressing image");
+    const r = await shrinkImage(f).catch(() => null);
+    if(r){ blob = r.blob; name = r.name; type = r.type; method = "image"; }
+  } else if(f.size > 262144 && !PRECOMPRESSED.has(e)){
+    onStage("Compressing");
+    const g = await gzipBlob(f).catch(() => null);
+    if(g && g.size < f.size * 0.9){ blob = g; gz = true; method = "gzip"; }
+  }
+  return {blob, name, type, size: gz ? f.size : blob.size, stored: blob.size, origSize: f.size, method, gz};
+}
+const savedPct = d => d.method && d.origSize ? Math.min(99, Math.round((1 - d.stored / d.origSize) * 100)) : 0;
+
+/* ---------- Example records (shown until removed) ---------- */
+const D = 864e5;
+const EXAMPLES = [];
+const showExamples = false;
+let docs = [], current = null, sortBy = "date", query = "";
+
+/* ---------- Helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtSize = b => b < 1024 ? b+" B" : b < 1048576 ? (b/1024).toFixed(0)+" KB" : b < 1073741824 ? (b/1048576).toFixed(1)+" MB" : (b/1073741824).toFixed(2)+" GB";
+const fmtDate = t => new Date(t).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+const fmtTime = t => new Date(t).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"});
+const fmtDateTime = t => `${fmtDate(t)}, ${fmtTime(t)}`;
+const dayKey = t => new Date(t).toDateString();
+const dayLabel = t => { const k = dayKey(t); if(k === dayKey(Date.now())) return "Today"; if(k === dayKey(Date.now()-D)) return "Yesterday";
+  return new Date(t).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"}); };
+const hueOf = s => { let h = 7; for(const c of String(s)) h = (h*31 + c.charCodeAt(0)) % 360; return h; };
+const initials = n => String(n).trim().split(/\s+/).slice(0,2).map(w => w[0]).join("").toUpperCase() || "?";
+const avatar = (u, cls = "") => u && u.name ? `<span class="av ${cls}" style="--h:${hueOf(u.name)}" aria-hidden="true">${esc(initials(u.name))}</span>` : `<span class="av unk ${cls}" aria-hidden="true">?</span>`;
+const uName = u => (u && u.name) || "Unknown uploader";
+const uRole = u => (u && u.role) || "";
+const matchQ = (d, q) => d.name.toLowerCase().includes(q) || (d.uploader && (`${d.uploader.name} ${d.uploader.role}`).toLowerCase().includes(q));
+const ago = t => { const m = (Date.now()-t)/6e4; if(m<1) return "just now"; if(m<60) return Math.floor(m)+"m ago"; const h=m/60; if(h<24) return Math.floor(h)+"h ago"; const d=h/24; return d<30 ? Math.floor(d)+"d ago" : fmtDate(t); };
+const EXT = {pdf:"#c2412d",doc:"#2b5cc8",docx:"#2b5cc8",ppt:"#d0632a",pptx:"#d0632a",xls:"#1f8a4c",xlsx:"#1f8a4c",csv:"#1f8a4c",jpg:"#8a4fc4",jpeg:"#8a4fc4",png:"#8a4fc4",gif:"#8a4fc4",webp:"#8a4fc4",zip:"#5b6475",txt:"#5b6475"};
+const extOf = n => (n.split(".").pop()||"").toLowerCase();
+const extBadge = n => { const e = extOf(n); return `<span class="ext" style="--ec:${EXT[e]||"#64748b"}">${esc(e.slice(0,4).toUpperCase()||"FILE")}</span>`; };
+const hasContent = d => !!(d && (d.blob || d.downloadURL || Number.isInteger(d.chunkCount)));
+const isImg = d => hasContent(d) && /^image\//.test(d.type);
+const all = () => showExamples ? docs.concat(EXAMPLES) : docs;
+const inSec = id => all().filter(d => d.section === id);
+let toastT; const toast = msg => { const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("on"),2600); };
+
+/* ---------- Render: folders ---------- */
+function renderGrid(){
+  const g = $("#grid");
+  g.innerHTML = SECTIONS.map((s,i) => {
+    const items = inSec(s.id).sort((a,b)=>b.added-a.added);
+    const latest = items[0];
+    const sheetLines = "";
+    return `<button class="folder" data-id="${s.id}" style="--h:${s.hue};--i:${i}" aria-label="Open ${esc(s.title)}, ${items.length} files">
+      <div class="f3d">
+        <div class="f-back"><span class="f-tab">${s.code} · ${String(items.length).padStart(2,"0")}</span></div>
+        <div class="sheet s1"></div><div class="sheet s2"></div>
+        <div class="sheet s3">${sheetLines}</div>
+        <div class="f-front">
+          <h3>${esc(s.title)}</h3>
+          <p>${esc(s.desc)}</p>
+          <div class="f-meta">
+            <span class="count">${items.length} file${items.length===1?"":"s"}${latest?" · "+ago(latest.added):""}</span>
+            <span class="f-open">Open <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </div>
+        </div>
+      </div></button>`;
+  }).join("");
+  applySearchDim();
+}
+
+/* 3D tilt follows the pointer */
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+$("#grid").addEventListener("pointermove", e => {
+  if(reduce || e.pointerType !== "mouse") return;
+  const f = e.target.closest(".folder"); if(!f) return;
+  const r = f.getBoundingClientRect(), x = (e.clientX-r.left)/r.width, y = (e.clientY-r.top)/r.height;
+  const c = f.querySelector(".f3d");
+  c.style.setProperty("--ry", ((x-.5)*16).toFixed(2)+"deg");
+  c.style.setProperty("--rx", ((.5-y)*12).toFixed(2)+"deg");
+  const fr = f.querySelector(".f-front"); fr.style.setProperty("--gx",(x*100)+"%"); fr.style.setProperty("--gy",(y*100)+"%");
+});
+$("#grid").addEventListener("pointerout", e => {
+  const f = e.target.closest(".folder"); if(!f || f.contains(e.relatedTarget)) return;
+  const c = f.querySelector(".f3d"); c.style.setProperty("--rx","0deg"); c.style.setProperty("--ry","0deg");
+});
+$("#grid").addEventListener("click", e => { const f = e.target.closest(".folder"); if(f) openDrawer(f.dataset.id); });
+
+/* ---------- Render: stats + recent / search ---------- */
+function renderStats(){
+  const a = all();
+  const used = new Set(a.map(d => d.section)).size;
+  $("#sTotal").textContent = a.length;
+  $("#sTotalSub").textContent = a.length ? `in ${used} of ${SECTIONS.length} sections` : `${SECTIONS.length} sections ready`;
+  const storedB = a.reduce((n,d) => n + (d.stored != null ? d.stored : d.size), 0);
+  const savedB = a.reduce((n,d) => n + Math.max(0, (d.origSize != null ? d.origSize : d.size) - (d.stored != null ? d.stored : d.size)), 0);
+  $("#sSize").textContent = fmtSize(storedB);
+  const sub = $("#sSizeSub"); const savedTxt = savedB > 1024 ? `Compression saved ${fmtSize(savedB)}` : "Stored in Firestore";
+  sub.textContent = savedTxt;
+  const people = new Set(a.filter(d => d.uploader && d.uploader.name).map(d => d.uploader.name.trim().toLowerCase())).size;
+  $("#sPeople").textContent = people;
+  $("#sPeopleSub").textContent = people === 1 ? "person has uploaded" : "people have uploaded";
+  const lastDoc = a.reduce((m,d) => !m || d.added > m.added ? d : m, null);
+  $("#sLast").textContent = lastDoc ? ago(lastDoc.added) : "—";
+  $("#sLastSub").textContent = lastDoc ? `${lastDoc.name} · ${uName(lastDoc.uploader)}` : "Nothing uploaded yet";
+}
+function renderRecent(){
+  const q = query.trim().toLowerCase();
+  $("#results").hidden = !q;
+  if(!q){ $("#recent").innerHTML = ""; return; }
+  const list = all().slice().sort((a,b)=>b.added-a.added).filter(d => matchQ(d, q));
+  $("#recentTitle").textContent = `Search results · ${list.length}`;
+  const secOf = id => SECTIONS.find(s=>s.id===id);
+  $("#recent").innerHTML = list.length ? `<div class="row head"><span></span><span>Name</span><span class="c-sec">Section</span><span class="c-who">Uploaded by</span><span class="c-size">Size</span><span class="c-date">Date uploaded</span></div>` +
+    list.map(d => { const s = secOf(d.section); return `<div class="row${hasContent(d)?" link":""}"${hasContent(d)?` data-id="${d.id}" tabindex="0" role="button" aria-label="Review ${esc(d.name)}"`:""}>${extBadge(d.name)}
+      <span class="nmc"><span class="nm" title="${esc(d.name)}">${esc(d.name)}${d.example?'<span class="ex-tag">Sample</span>':""}</span><span class="sub">${esc([uName(d.uploader), uRole(d.uploader), fmtDateTime(d.added)].filter(Boolean).join(" · "))}</span></span>
+      <span class="chip c-sec" style="--h:${s.hue}"><i></i>${esc(s.title)}</span>
+      <span class="who c-who">${avatar(d.uploader)}<span><b title="${esc(uName(d.uploader))}">${esc(uName(d.uploader))}</b><em class="role">${esc(uRole(d.uploader))}</em></span></span>
+      <span class="num c-size">${fmtSize(d.size)}</span>
+      <span class="when c-date"><b>${fmtDate(d.added)}</b><span>${fmtTime(d.added)}</span></span></div>`; }).join("")
+    : `<div class="empty">${q ? `No file names match “${esc(query)}”.` : "No uploads yet. Open a section and drop a file in."}</div>`;
+}
+function applySearchDim(){
+  const q = query.trim().toLowerCase();
+  document.querySelectorAll(".folder").forEach(f => {
+    const hit = q && inSec(f.dataset.id).some(d => matchQ(d, q));
+    f.classList.toggle("dim", !!q && !hit); f.classList.toggle("hit", !!hit);
+  });
+}
+$("#q").addEventListener("input", e => { query = e.target.value; renderRecent(); applySearchDim(); });
+document.addEventListener("keydown", e => {
+  if(e.key === "/" && document.activeElement.tagName !== "INPUT"){ e.preventDefault(); $("#q").focus(); }
+  if(!$("#pm").hidden){ if(e.key === "Escape") cancelProfile(); return; }
+  if(!$("#viewer").hidden){
+    if(e.key === "Escape") closeViewer();
+    if(e.key === "ArrowLeft" && vIdx > 0){ vIdx--; showDoc(); }
+    if(e.key === "ArrowRight" && vIdx < vList.length-1){ vIdx++; showDoc(); }
+    return;
+  }
+  if(e.key === "Escape" && current) closeDrawer();
+  if((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".row.link")){ e.preventDefault(); e.target.click(); }
+});
+
+/* ---------- Drawer ---------- */
+let lastFocus = null;
+function openDrawer(id){
+  current = SECTIONS.find(s=>s.id===id); lastFocus = document.activeElement;
+  const d = $("#drawer"); d.style.setProperty("--h", current.hue);
+  $("#dCode").textContent = `${current.code} · SECTION ${SECTIONS.indexOf(current)+1} OF ${SECTIONS.length}`;
+  $("#dTitle").textContent = current.title; $("#dDesc").textContent = current.desc;
+  renderFiles(); d.classList.add("on"); d.setAttribute("aria-hidden","false"); $("#scrim").classList.add("on");
+  setTimeout(()=>$("#dClose").focus(), 60);
+}
+function closeDrawer(){
+  $("#drawer").classList.remove("on"); $("#drawer").setAttribute("aria-hidden","true"); $("#scrim").classList.remove("on");
+  current = null; if(lastFocus) lastFocus.focus();
+}
+$("#dClose").onclick = closeDrawer; $("#scrim").onclick = closeDrawer;
+document.querySelectorAll(".sort button").forEach(b => b.onclick = () => {
+  sortBy = b.dataset.sort; document.querySelectorAll(".sort button").forEach(x=>x.setAttribute("aria-pressed", x===b)); renderFiles();
+});
+
+function renderFiles(){
+  if(!current) return;
+  const items = inSec(current.id).sort((a,b)=> sortBy==="name" ? a.name.localeCompare(b.name) : sortBy==="size" ? b.size-a.size : b.added-a.added);
+  $("#dCount").textContent = `${items.length} file${items.length===1?"":"s"}`;
+  const head = (d, i) => sortBy === "date" && (i === 0 || dayKey(items[i-1].added) !== dayKey(d.added)) ? `<div class="day">${esc(dayLabel(d.added))}</div>` : "";
+  $("#files").innerHTML = items.length ? items.map((d, i) => head(d, i) + `<div class="file" data-id="${d.id}">${extBadge(d.name)}
+      <div class="info"><b title="${esc(d.name)}"${hasContent(d)?` class="open" data-act="view"`:""}>${esc(d.name)}${d.example?'<span class="ex-tag">Sample</span>':""}</b><span class="meta">${fmtSize(d.size)} · Uploaded ${fmtDateTime(d.added)}${savedPct(d) > 0 ? ` · <span class="zip">compressed ${savedPct(d)}%</span>` : ""}</span>
+        <span class="by">${avatar(d.uploader,"sm")}<span class="byn">${esc(uName(d.uploader))}</span><em class="role">${esc(uRole(d.uploader))}</em></span></div>
+      ${d.example?"":`<div class="acts">
+        <button class="ib" data-act="view" aria-label="Review ${esc(d.name)}" title="Review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button class="ib" data-act="dl" aria-label="Download ${esc(d.name)}" title="Download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg></button>
+        <button class="ib" data-act="del" aria-label="Delete ${esc(d.name)}" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>
+      </div>`}</div>`).join("")
+    : `<div class="empty">This folder is empty. Drop the first file above.</div>`;
+}
+$("#files").addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]"); if(!b) return;
+  const id = b.closest(".file").dataset.id, d = docs.find(x=>x.id===id); if(!d) return;
+  if(b.dataset.act === "view"){ const list = [...document.querySelectorAll("#files .file")].map(f=>docs.find(x=>x.id===f.dataset.id)).filter(Boolean); return openViewer(list, d); }
+  if(b.dataset.act === "dl") return downloadDoc(d);
+  if(!b.classList.contains("confirm")){ b.classList.add("confirm"); b.textContent = "Delete?"; setTimeout(()=>{ if(b.isConnected && b.classList.contains("confirm")) renderFiles(); }, 3000); return; }
+  try{
+    await DocStore.remove(id);
+    docs = docs.filter(x=>x.id!==id);
+    toast(`Deleted ${d.name}`);
+    renderAll();
+  }catch(err){
+    toast(`Couldn't delete ${d.name}${err && err.message ? `: ${err.message}` : ". Try again."}`);
+  }
+});
+
+/* Upload: one batch at a time, so double drops or double clicks never race */
+let uploadChain = Promise.resolve();
+function handleFiles(list){
+  if(!current || !list.length) return;
+  if(!profile){ pendingFiles = list; openProfile(true); return; }
+  const sec = current, who = {name: profile.name, role: profile.role};
+  uploadChain = uploadChain.then(() => runUploads(list, sec, who)).catch(err => {
+    toast(`Upload failed${err && err.message ? `: ${err.message}` : ". Try again."}`);
+  });
+}
+async function runUploads(list, sec, who){
+  const box = $("#files"); let added = 0, skipped = 0, saved = 0; const seen = new Set();
+  for(const f of list){
+    const tmp = document.createElement("div"); tmp.className = "file";
+    tmp.innerHTML = `${extBadge(f.name)}<div class="info"><b>${esc(f.name)}</b><span class="meta"></span><div class="progress"><i></i></div></div>`;
+    if(current === sec) box.prepend(tmp);
+    const stage = (t, pct) => { tmp.querySelector(".meta").textContent = `${t} · ${fmtSize(f.size)}`; tmp.querySelector(".progress i").style.width = pct + "%"; };
+    stage("Checking for duplicates", 15);
+    if(f.size > MAX_FILE){ skipped++; tmp.remove(); toast(`${f.name} is over 100 MB, so it wasn't uploaded.`); continue; }
+    const hash = await hashFile(f);
+    const dup = docs.find(x => x.section === sec.id && x.hash === hash);
+    if(dup || seen.has(hash)){
+      skipped++; tmp.remove();
+      toast(dup ? `${f.name} is already in this folder. ${uName(dup.uploader)} uploaded it on ${fmtDateTime(dup.added)}.` : `${f.name} was added twice. It was uploaded once.`);
+      continue;
+    }
+    seen.add(hash);
+    const p = await prepare(f, t => stage(t, 50));
+    stage("Saving", 85);
+    const rec = Object.assign({id: `${sec.id}_${hash}`, section: sec.id, added: Date.now(), uploader: who, hash}, p);
+    try {
+      const out = await DocStore.upload(rec);
+      if(out.duplicate){ skipped++; tmp.remove(); continue; }
+      if(!docs.some(d => d.id === out.id)) docs.push(out);
+      added++; saved += Math.max(0, p.origSize - p.stored);
+      stage(p.method ? `Saved · compressed ${savedPct(out)}%` : "Saved", 100);
+    } catch(err){
+      tmp.remove();
+      const message = err && (err.code === "resource-exhausted" || /quota.*exceeded|resource exhausted/i.test(err.message || ""))
+        ? "Firestore's free quota is full. Remove unused files or wait for the quota to reset."
+        : err && err.code === "permission-denied"
+          ? "Firestore denied this upload. Check the Firestore rules."
+          : err && err.name === "QuotaExceededError"
+            ? "Storage is full. Delete some files to make space."
+            : `${f.name} couldn't be saved${err && err.message ? `: ${err.message}` : ". Try again."}`;
+      toast(message);
+    }
+  }
+  if(added) toast(`Uploaded ${added} file${added === 1 ? "" : "s"} to ${sec.title}${saved > 1024 ? ` · compression saved ${fmtSize(saved)}` : ""}${skipped ? ` · ${skipped} skipped` : ""}`);
+  setTimeout(renderAll, 350);
+}
+$("#fileIn").addEventListener("change", e => { handleFiles([...e.target.files]); e.target.value = ""; });
+const drop = $("#drop");
+["dragenter","dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => handleFiles([...(e.dataTransfer?.files||[])]));
+
+/* ---------- Download (uses the app's download capability) ---------- */
+const DL_OK = new Set("gif png jpg jpeg webp mp4 webm mov txt json md docx pptx epub csv ttf html svg pdf xlsx zip fig".split(" "));
+let dlApi; // undefined = still starting, null = unavailable here
+try { window.claude?.use ? window.claude.use("downloads").then(d => dlApi = d, () => dlApi = null) : (dlApi = null); } catch(e){ dlApi = null; }
+async function downloadDoc(d){
+  if(!d || !hasContent(d)){ toast("This file has no content to download."); return; }
+  let blob; try { blob = await getBlob(d); } catch(e){ toast("This file couldn't be unpacked for download."); return; }
+  if(!window.claude){ // running on your own server: normal browser download
+    const a = document.createElement("a"), u = URL.createObjectURL(blob);
+    a.href = u; a.download = d.name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 4000); return;
+  }
+  const e = extOf(d.name);
+  if(!DL_OK.has(e)){ toast(`.${e || "?"} files can't be downloaded from the app. PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), images and ZIP work.`); return; }
+  if(dlApi === undefined){ toast("Downloads are still starting up. Try again in a second."); return; }
+  if(!dlApi){ toast("Downloading isn't available in this view. Open the page in claude.ai in a browser."); return; }
+  try { const r = await dlApi.save({filename: d.name, data: blob}); if(r && r.status === "saved") toast(`Saved ${d.name}`); }
+  catch(err){
+    const c = err && err.code;
+    if(c === "declined") return;
+    toast(c === "rate_limited" ? "A download is already waiting for you to confirm."
+      : c === "host_unavailable" ? "This app can't save files. Open the page in a browser to download."
+      : c === "rejected_extension" || c === "extension_not_enabled" ? "This file type can't be downloaded here."
+      : "That file couldn't be downloaded here.");
+  }
+}
+
+/* ---------- In-app viewer ---------- */
+const CDN = "https://cdnjs.cloudflare.com/ajax/libs/";
+const LIBS = {
+  pdf: [CDN+"pdf.js/3.11.174/pdf.min.js", CDN+"pdf.js/3.11.174/pdf.worker.min.js"],
+  docx: [CDN+"mammoth/1.6.0/mammoth.browser.min.js"],
+  sheet: [CDN+"xlsx/0.18.5/xlsx.full.min.js"],
+  zip: [CDN+"jszip/3.10.1/jszip.min.js"]
+};
+const scriptCache = {};
+const loadScript = src => scriptCache[src] || (scriptCache[src] = new Promise((res, rej) => {
+  const s = document.createElement("script"); s.src = src; s.onload = res;
+  s.onerror = () => { delete scriptCache[src]; rej(new Error("Could not load viewer")); };
+  document.head.appendChild(s);
+}));
+const need = async k => { for(const s of LIBS[k]) await loadScript(s); };
+const IMG_MIME = {png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",svg:"image/svg+xml",bmp:"image/bmp",avif:"image/avif"};
+const el = (tag, cls, html) => { const n = document.createElement(tag); if(cls) n.className = cls; if(html != null) n.innerHTML = html; return n; };
+
+let vList = [], vIdx = 0, vTok = 0, vUrls = [], vReturn = null;
+const blobUrl = b => { const u = URL.createObjectURL(b); vUrls.push(u); return u; };
+const revokeAll = () => { vUrls.forEach(u => URL.revokeObjectURL(u)); vUrls = []; };
+
+function openViewer(list, d){
+  vList = list.filter(x => x && hasContent(x)); vIdx = Math.max(0, vList.indexOf(d));
+  if(!vList.length) return;
+  vReturn = document.activeElement; $("#viewer").hidden = false; document.body.style.overflow = "hidden";
+  showDoc(); setTimeout(() => $("#vClose").focus(), 50);
+}
+function closeViewer(){
+  vTok++; revokeAll(); $("#viewer").hidden = true; $("#vStage").innerHTML = ""; document.body.style.overflow = "";
+  if(vReturn && vReturn.isConnected) vReturn.focus();
+}
+$("#vClose").onclick = closeViewer;
+$("#vPrev").onclick = () => { if(vIdx > 0){ vIdx--; showDoc(); } };
+$("#vNext").onclick = () => { if(vIdx < vList.length-1){ vIdx++; showDoc(); } };
+$("#vDl").onclick = () => downloadDoc(vList[vIdx]);
+$("#vStage").addEventListener("click", e => {
+  if(e.target.closest("[data-vdl]")) downloadDoc(vList[vIdx]);
+  const tab = e.target.closest("[data-sheet]"); if(tab && tab._show) tab._show();
+});
+
+function msgBox(d, title, text){
+  const n = el("div","v-msg", `${extBadge(d.name)}<h3></h3><p></p>${DL_OK.has(extOf(d.name)) ? `<button class="btn" data-vdl>Download file</button>` : ""}`);
+  n.querySelector("h3").textContent = title; n.querySelector("p").textContent = text; return n;
+}
+
+async function showDoc(){
+  const d = vList[vIdx]; if(!d) return;
+  const tok = ++vTok; const stale = () => tok !== vTok; revokeAll();
+  const s = SECTIONS.find(x => x.id === d.section);
+  $("#vExt").innerHTML = extBadge(d.name);
+  $("#vName").textContent = d.name;
+  $("#vMeta").textContent = `Uploaded ${fmtDateTime(d.added)} by ${uName(d.uploader)}${uRole(d.uploader) ? ` (${uRole(d.uploader)})` : ""} · ${fmtSize(d.size)} · ${s ? s.title : ""}${vList.length > 1 ? ` · ${vIdx+1} of ${vList.length}` : ""}`;
+  $("#vPrev").disabled = vIdx === 0; $("#vNext").disabled = vIdx >= vList.length-1;
+  $("#vPrev").hidden = $("#vNext").hidden = vList.length < 2;
+  const stage = $("#vStage"); stage.innerHTML = ""; stage.append(el("div","v-load", `<i></i><span>Opening file…</span>`));
+  $("#vBody").scrollTop = 0;
+  let node;
+  try { const blob = await getBlob(d); if(stale()) return; node = await renderDoc(Object.assign({}, d, {blob}), stale); }
+  catch(err){ node = msgBox(d, "Can't show this file", "The viewer couldn't read it. The file may be damaged, password-protected, or the viewer failed to load. You can still download it."); }
+  if(stale()) return;
+  stage.innerHTML = ""; stage.append(node);
+}
+
+function cleanHtml(root){
+  root.querySelectorAll("script,style,iframe,object,embed,link,meta,form").forEach(n => n.remove());
+  root.querySelectorAll("*").forEach(n => {
+    [...n.attributes].forEach(a => { if(/^on/i.test(a.name) || (/^(href|src)$/i.test(a.name) && /^\s*javascript:/i.test(a.value))) n.removeAttribute(a.name); });
+    if(n.tagName === "A"){ n.target = "_blank"; n.rel = "noopener"; }
+  });
+  return root;
+}
+function normPath(p){ const out = []; p.split("/").forEach(seg => { if(seg === "..") out.pop(); else if(seg && seg !== ".") out.push(seg); }); return out.join("/"); }
+
+async function renderDoc(d, stale){
+  const e = extOf(d.name);
+
+  if(IMG_MIME[e] || /^image\//.test(d.type)){
+    const img = el("img","v-img"); img.alt = d.name; img.src = blobUrl(d.blob);
+    img.onerror = () => img.replaceWith(msgBox(d, "Can't show this image", "This image format can't be displayed here. Download it to open it."));
+    return img;
+  }
+
+  if(e === "pdf"){
+    await need("pdf");
+    const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = LIBS.pdf[1];
+    const pdf = await lib.getDocument({data: new Uint8Array(await d.blob.arrayBuffer()), isEvalSupported:false}).promise;
+    const wrap = el("div","v-pages");
+    (async () => {
+      for(let p = 1; p <= pdf.numPages; p++){
+        if(stale()) return;
+        try {
+          const page = await pdf.getPage(p);
+          const base = page.getViewport({scale:1});
+          const w = Math.min(900, ($("#vBody").clientWidth || 900) - 32);
+          const vp = page.getViewport({scale: (w / base.width) * Math.min(2, window.devicePixelRatio || 1)});
+          const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+          const box = el("div","v-page"); box.append(c);
+          const lab = el("div","v-pno"); lab.textContent = `Page ${p} of ${pdf.numPages}`;
+          wrap.append(box, lab);
+          await page.render({canvasContext: c.getContext("2d"), viewport: vp}).promise;
+        } catch(err){ return; }
+      }
+    })();
+    return wrap;
+  }
+
+  if(e === "docx"){
+    await need("docx");
+    const r = await window.mammoth.convertToHtml({arrayBuffer: await d.blob.arrayBuffer()});
+    const page = el("article","v-page v-doc", r.value || "<p><em>This document has no text.</em></p>");
+    return cleanHtml(page);
+  }
+
+  if(["xlsx","xls","xlsm","csv","ods"].includes(e)){
+    await need("sheet");
+    const X = window.XLSX;
+    const wb = X.read(await d.blob.arrayBuffer(), {type:"array"});
+    const frag = el("div","v-pages"); frag.style.alignItems = "stretch";
+    const tabs = el("div","v-tabs"); const note = el("div","v-note"); const table = el("div","v-page v-table");
+    const show = name => {
+      const ws = wb.Sheets[name]; let cut = false;
+      if(ws["!ref"]){ const rg = X.utils.decode_range(ws["!ref"]); if(rg.e.r > 1999){ rg.e.r = 1999; cut = true; } ws["!ref"] = X.utils.encode_range(rg); }
+      table.innerHTML = X.utils.sheet_to_html(ws, {header:"", footer:""}) || "";
+      cleanHtml(table);
+      if(!table.querySelector("td")) table.innerHTML = `<div class="v-msg"><p>This sheet is empty.</p></div>`;
+      note.textContent = cut ? "Showing the first 2,000 rows. Download the file to see everything." : "";
+      tabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.sheet === name));
+    };
+    if(wb.SheetNames.length > 1) wb.SheetNames.forEach(n => { const b = el("button"); b.dataset.sheet = n; b.textContent = n; b._show = () => show(n); tabs.append(b); });
+    frag.append(tabs, note, table); show(wb.SheetNames[0]);
+    return frag;
+  }
+
+  if(e === "pptx"){
+    await need("zip");
+    const zip = await window.JSZip.loadAsync(await d.blob.arrayBuffer());
+    const num = n => +n.match(/slide(\d+)\.xml$/)[1];
+    const names = Object.keys(zip.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a,b) => num(a)-num(b));
+    if(!names.length) throw new Error("no slides");
+    const wrap = el("div","v-pages");
+    const note = el("div","v-note"); note.textContent = `${names.length} slides · simplified view showing each slide's text and pictures. Download for the full design.`;
+    wrap.append(note);
+    const P = new DOMParser();
+    for(let i = 0; i < names.length; i++){
+      if(stale()) return wrap;
+      const xml = P.parseFromString(await zip.file(names[i]).async("string"), "application/xml");
+      const paras = [...xml.getElementsByTagNameNS("*","p")].map(p => [...p.getElementsByTagNameNS("*","t")].map(t => t.textContent).join("")).filter(t => t.trim());
+      const imgs = [];
+      const rf = zip.file(names[i].replace("ppt/slides/","ppt/slides/_rels/") + ".rels");
+      if(rf){
+        const rx = P.parseFromString(await rf.async("string"), "application/xml");
+        for(const r of rx.getElementsByTagNameNS("*","Relationship")){
+          if(!/\/image$/.test(r.getAttribute("Type") || "")) continue;
+          const t = r.getAttribute("Target") || ""; const path = normPath(t.startsWith("/") ? t : "ppt/slides/" + t);
+          const mime = IMG_MIME[extOf(path)]; const f = zip.file(path);
+          if(!mime || !f) continue;
+          imgs.push(blobUrl(new Blob([await f.async("arraybuffer")], {type: mime})));
+          if(imgs.length >= 4) break;
+        }
+      }
+      const slide = el("div","v-page v-slide");
+      const h = el("h4"); h.textContent = paras[0] || (imgs.length ? "" : "(No text on this slide)"); slide.append(h);
+      if(paras.length > 1){ const ul = el("ul"); paras.slice(1, 12).forEach(t => { const li = el("li"); li.textContent = t; ul.append(li); }); slide.append(ul); }
+      if(imgs.length){ const row = el("div","imgs"); imgs.forEach(u => { const im = el("img"); im.src = u; im.alt = ""; row.append(im); }); slide.append(row); }
+      const sn = el("span","sn"); sn.textContent = `${i+1} / ${names.length}`; slide.append(sn);
+      wrap.append(slide);
+    }
+    return wrap;
+  }
+
+  if(e === "zip"){
+    await need("zip");
+    const zip = await window.JSZip.loadAsync(await d.blob.arrayBuffer());
+    const entries = Object.values(zip.files).filter(f => !f.dir);
+    const wrap = el("div","v-pages"); wrap.style.alignItems = "stretch";
+    const note = el("div","v-note"); note.textContent = `${entries.length} file${entries.length===1?"":"s"} inside this ZIP${entries.length > 500 ? " · showing the first 500" : ""}`;
+    const list = el("div","v-page v-zip");
+    entries.slice(0,500).forEach(f => { const r = el("div"); const a = el("span"); a.textContent = f.name; const b = el("span"); const sz = f._data && f._data.uncompressedSize; b.textContent = sz != null ? fmtSize(sz) : ""; r.append(a, b); list.append(r); });
+    wrap.append(note, list); return wrap;
+  }
+
+  if(["mp4","webm","mov","m4v","ogv"].includes(e) || /^video\//.test(d.type)){
+    const v = el("video","v-media"); v.controls = true; v.playsInline = true; v.src = blobUrl(d.blob);
+    v.onerror = () => v.replaceWith(msgBox(d, "Can't play this video here", "Download the file to watch it."));
+    return v;
+  }
+  if(["mp3","wav","m4a","ogg","aac","flac"].includes(e) || /^audio\//.test(d.type)){
+    const a = el("audio"); a.controls = true; a.style.width = "min(560px,100%)"; a.src = blobUrl(d.blob);
+    a.onerror = () => a.replaceWith(msgBox(d, "Can't play this audio here", "Download the file to listen to it."));
+    return a;
+  }
+
+  if(["txt","md","json","log","xml","html","htm","css","js","rtf","tsv"].includes(e) || /^text\//.test(d.type)){
+    let t = await d.blob.slice(0, 1_000_000).text();
+    if(e === "json"){ try { t = JSON.stringify(JSON.parse(t), null, 2); } catch(err){} }
+    const pre = el("pre","v-page v-text"); pre.textContent = t + (d.size > 1_000_000 ? "\n\n… (file shortened for preview)" : ""); return pre;
+  }
+
+  if(e === "doc" || e === "ppt") return msgBox(d, "Older Office format", `.${e} files from older Office versions can't be shown or downloaded here. Re-save it as .${e}x in Word or PowerPoint and upload it again.`);
+  return msgBox(d, "No preview for this file type", "This kind of file can't be shown in the app.");
+}
+
+$("#recent").addEventListener("click", e => {
+  const r = e.target.closest(".row.link"); if(!r) return;
+  const list = [...document.querySelectorAll("#recent .row.link")].map(x => docs.find(d => d.id === x.dataset.id)).filter(Boolean);
+  openViewer(list, docs.find(d => d.id === r.dataset.id));
+});
+
+/* ---------- Uploader profile ----------
+   Saved in this browser for now. When the backend has sign-in, set `profile`
+   from the logged-in user instead and remove the form.                       */
+const ROLES = ["President","Vice President","Secretary","Treasurer","Project Lead","Committee Member","Sponsorship Lead","Advisor","Volunteer"];
+let profile = null, pendingFiles = null;
+try { const p = JSON.parse(localStorage.getItem("cc-profile") || "null"); if(p && p.name) profile = {name: p.name, role: p.role || ""}; } catch(e){}
+$("#roleList").innerHTML = ROLES.map(r => `<option value="${esc(r)}"></option>`).join("");
+$("#roleChips").innerHTML = ROLES.map(r => `<button type="button" data-role="${esc(r)}" aria-pressed="false">${esc(r)}</button>`).join("");
+const syncChips = () => { const v = $("#pmRole").value.trim().toLowerCase(); $("#roleChips").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.role.toLowerCase() === v)); };
+$("#pmRole").addEventListener("input", syncChips);
+$("#roleChips").addEventListener("click", e => { const b = e.target.closest("button[data-role]"); if(!b) return; const on = b.getAttribute("aria-pressed") === "true"; $("#pmRole").value = on ? "" : b.dataset.role; syncChips(); });
+
+/* Brand name: keep the header label fixed and easy to read */
+(() => {
+  $("#marq").innerHTML = `<span>Linking Park Management System</span>`;
+})();
+
+/* Greeting that follows the time of day */
+const DAY_ICONS = {
+  morning: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v2M5.6 7.6 4.2 6.2M18.4 7.6l1.4-1.4M3 15h2M19 15h2M7 15a5 5 0 0 1 10 0M3 19h18"/></svg>`,
+  afternoon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`,
+  evening: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 16a5 5 0 0 1 10 0M3 16h2M19 16h2M5.6 9.6l1.4 1.4M18.4 9.6 17 11M12 6v2M3 20h18"/></svg>`,
+  night: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>`
+};
+function updateGreeting(){
+  const h = new Date().getHours();
+  const [word, icon] = h >= 5 && h < 12 ? ["Good morning", "morning"] : h >= 12 && h < 17 ? ["Good afternoon", "afternoon"] : h >= 17 && h < 22 ? ["Good evening", "evening"] : ["Working late", "night"];
+  const first = profile ? profile.name.split(" ")[0] : "";
+  $("#hello").innerHTML = `${DAY_ICONS[icon]}<span></span>`;
+  $("#hello span").textContent = first ? `${word}, ${first}` : word;
+}
+setInterval(updateGreeting, 60000);
+
+function renderMe(){
+  updateGreeting();
+  $("#meBtn").innerHTML = profile
+    ? `${avatar(profile)}<span class="me-t"><b>${esc(profile.name)}</b><em>${esc(profile.role || "Add your role")}</em></span>`
+    : `<span class="av unk" aria-hidden="true">?</span><span class="me-t"><b>Set your name</b><em>Needed to upload</em></span>`;
+  $("#asLine").innerHTML = profile
+    ? `${avatar(profile,"sm")}<span>Uploading as <b>${esc(profile.name)}</b>${profile.role ? ` · ${esc(profile.role)}` : ""}</span><button class="linkbtn" type="button" id="asChange">Change</button>`
+    : `<span>You'll be asked for your name before your first upload.</span>`;
+  const c = $("#asChange"); if(c) c.onclick = () => openProfile(false);
+}
+let pmReturn = null;
+function openProfile(forUpload){
+  pmReturn = document.activeElement;
+  $("#pmTitle").textContent = forUpload ? "Before you upload" : (profile ? "Your name and role" : "Who's uploading?");
+  $("#pmText").textContent = "Your name is saved with every file you upload, so everyone can see who added what and when. Adding your role is optional.";
+  $("#pmSave").textContent = forUpload ? "Save and upload" : "Save";
+  $("#pmName").value = profile ? profile.name : "";
+  $("#pmRole").value = profile ? (profile.role || "") : "";
+  syncChips();
+  $("#pmErr").hidden = true; $("#pm").hidden = false;
+  setTimeout(() => $("#pmName").focus(), 40);
+}
+function closeProfile(){ $("#pm").hidden = true; if(pmReturn && pmReturn.isConnected) pmReturn.focus(); }
+function cancelProfile(){ if(pendingFiles){ pendingFiles = null; toast("Upload cancelled. Add your name to upload files."); } closeProfile(); }
+$("#pmCancel").onclick = cancelProfile;
+$("#pm").addEventListener("click", e => { if(e.target.id === "pm") cancelProfile(); });
+$("#meBtn").onclick = () => openProfile(false);
+$("#pmForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = $("#pmName").value.trim().replace(/\s+/g, " ");
+  const role = $("#pmRole").value.trim().replace(/\s+/g, " ");
+  const err = name.length < 2 ? "Enter your full name." : "";
+  if(err){ $("#pmErr").textContent = err; $("#pmErr").hidden = false; return; }
+  profile = {name, role};
+  try { localStorage.setItem("cc-profile", JSON.stringify(profile)); } catch(e){}
+  renderMe(); closeProfile();
+  if(pendingFiles){ const f = pendingFiles; pendingFiles = null; handleFiles(f); }
+  else toast(`You're uploading as ${name}${role ? ` · ${role}` : ""}`);
+});
+renderMe();
+
+function renderAll(){ renderGrid(); renderStats(); renderRecent(); renderFiles(); }
+renderAll();
+DocStore.init().then(async () => {
+  DocStore.subscribe(list => { docs = list || []; renderAll(); });
+  docs = await DocStore.list() || [];
+  renderAll();
+}).catch(err => toast("Firebase couldn't connect: " + (err.message || "check the project configuration")));
+</script>
+
+</body>
+</html>
