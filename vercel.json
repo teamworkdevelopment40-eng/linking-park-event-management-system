@@ -4,5 +4,16 @@
       "source": "/",
       "destination": "/linking-park-management-system.html"
     }
+  ],
+  "headers": [
+    {
+      "source": "/service-worker.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    }
   ]
 }
